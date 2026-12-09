@@ -1812,7 +1812,10 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
                   vacuum, window_material, pcopy);
   place_pipe_span("K18PipePV", rect, disk_in_l + disk_h, d4_in_l, 0.,
                   frame, world_lv, check_overlaps, pipe_vis, vacuum, pcopy);
-  const G4double phi_up = d4_from_fusion(d4_fusion_face_phi(kRhoD4));
+  // The upstream rectangular duct ends on the nominal D4 tangent plane.
+  // Use the matching radial face exactly: the rounded Fusion face constants
+  // put the R=4000 mm intersection 14.96 um upstream and created an overlap.
+  const G4double phi_up = 0.;
   const G4double phi_dn = d4_from_fusion(0.);
   place_d4_tubs_at("K18PipePV",
     make_phi_tubs("K18PipeD4", kRhoD4 - kPipeD4HalfW, kRhoD4 + kPipeD4HalfW,
