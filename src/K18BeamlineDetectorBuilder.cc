@@ -1692,6 +1692,10 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
   const G4bool vacuum_windows = true;
   const G4double window_thickness = 0.1*mm;
   const G4double window_radius = 100.*mm;
+  // Window flanges (= vacuum-duct ends) sit 85 mm outside the Q10 upstream
+  // and Q13 downstream endguard faces (ruler on the beamline, 2026-12-07),
+  // i.e. VI+85 mm and VO-85 mm.  VI/VO (TM planes) are 170 mm from the faces.
+  const G4double window_guard_gap = 85.*mm;
   const G4bool realistic_bft = true;
   const G4double bft_fibre_diameter = 1.0*mm;
   const G4bool bft_black_sheet = true;
@@ -1791,13 +1795,17 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
   const G4double disk_out_l = q12_up_outer - kPipeDiskStandoff - disk_h;
   const G4double win_h = (vacuum_windows && window_thickness > 0.)
     ? 0.5*window_thickness : 0.;
+  // The ducts end at the window flanges; air from there to VI/VO.  On the
+  // VO side this also keeps the duct out of the BC3 mother (from VO-1.6 mm).
+  const G4double win_vi_l = q10_l + kQ10GuardNon - window_guard_gap;
+  const G4double win_vo_l = q13_l - kNQ412GuardNon + window_guard_gap;
 
   // Connecting vacuum ducts stop at the magnet faces; the iron yokes own the
   // K18Q*PV and K18D4PV physical-volume names.
   const auto star = star_opening_polygon(kPipeStarScale);
   const auto rect = rect_opening_polygon(kPipeD4HalfW, kPipeD4HalfH);
   G4int pcopy = 0;
-  place_pipe_span("K18PipePV", star, vi_l + win_h, disk_in_l - disk_h, 0.,
+  place_pipe_span("K18PipePV", star, win_vi_l + win_h, disk_in_l - disk_h, 0.,
                   frame, world_lv, check_overlaps, pipe_vis, vacuum, pcopy);
   place_pipe_disk("K18PipePV", disk_in_l, 0.,
                   frame, world_lv, check_overlaps, pipe_vis, window_vis,
@@ -1816,8 +1824,9 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
   place_pipe_disk("K18PipePV", disk_out_l, bend,
                   frame, world_lv, check_overlaps, pipe_vis, window_vis,
                   vacuum, window_material, pcopy);
-  place_pipe_span("K18PipePV", star, disk_out_l + disk_h, vo_l - win_h, bend,
-                  frame, world_lv, check_overlaps, pipe_vis, vacuum, pcopy);
+  place_pipe_span("K18PipePV", star, disk_out_l + disk_h, win_vo_l - win_h,
+                  bend, frame, world_lv, check_overlaps, pipe_vis, vacuum,
+                  pcopy);
   G4cout << "[K18BeamPipeGeometry] adopted star/rectangular layout; star scale="
          << kPipeStarScale
          << " D4 rect ±" << kPipeD4HalfW/mm << " x ±" << kPipeD4HalfH/mm
@@ -1831,6 +1840,10 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
          << " mm)  hole R=" << kPipeDiskHoleR/mm
          << " mm, thick=" << kPipeDiskThick/mm
          << " mm  copies=" << pcopy << G4endl;
+  G4cout << "[K18VacuumDuctEnds] Q10 guard face-" << window_guard_gap/mm
+         << " mm = VI+" << (win_vi_l - vi_l)/mm << " mm; Q13 guard face+"
+         << window_guard_gap/mm << " mm = VO-" << (vo_l - win_vo_l)/mm
+         << " mm" << G4endl;
 
   if(!all_vacuum){
     place_quad_hardware("K18Q10", kQ10IronHZ, kQ10GuardTerm, kQ10GuardNon,
@@ -1866,14 +1879,13 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
              << "thickness/radius is non-positive; windows are not placed"
              << G4endl;
     }else{
-      // VI/VO are the QQDQQ optical ends (design 272/270 mm from Q10/Q13 EFB).
-      // Point-to-point optics makes <x|θ>≈0, so MSC at these planes is
-      // suppressed in reconstructed p (Yamamoto D / Ichikawa D).
+      // On the duct ends, 85 mm inside VI/VO: MSC here is not at the
+      // point-to-point planes, so it smears the reconstructed p a little.
       place_window("K18VIWindow", window_radius, window_thickness,
-                   on_straight_axis(vi_l), 0.,
+                   on_straight_axis(win_vi_l), 0.,
                    frame, world_lv, check_overlaps, window_vis, window_material);
       place_window("K18VOWindow", window_radius, window_thickness,
-                   on_bent_axis(vo_l), bend,
+                   on_bent_axis(win_vo_l), bend,
                    frame, world_lv, check_overlaps, window_vis, window_material);
     }
   }
@@ -1953,11 +1965,12 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
          << (all_vacuum ? "all-vacuum" : "standard")
          << "; BH1/BH2/BFT/BC3/BC4="
          << (all_vacuum ? vacuum->GetName() : "nominal")
-         << "; VI/VO " << window_material_name << " windows=";
+         << "; duct-end " << window_material_name << " windows=";
   if(vacuum_windows && window_thickness > 0. && window_radius > 0.)
     G4cout << "on (thickness=" << window_thickness/mm
            << " mm, radius=" << window_radius/mm
-           << " mm at VI/VO)";
+           << " mm at VI+" << (win_vi_l - vi_l)/mm
+           << "/VO-" << (vo_l - win_vo_l)/mm << " mm)";
   else
     G4cout << "off";
   G4cout << G4endl;

@@ -71,7 +71,7 @@ remain runtime errors rather than config-default candidates.
 - `K18GlobalScale` and `K18Q10Scale` through `K18Q13Scale`/`K18D4Scale` scale
   the analytic magnets.  The back-propagation that finds the upstream starting
   state uses the same scales; there is no separate back-propagation scale.
-- The continuous star/rectangular pipe, VI/VO SUS316L windows (0.1 mm),
+- The continuous star/rectangular pipe, SUS316L windows (0.1 mm) at VI+85/VO-85 mm,
   1-mm BFT fibres, 0.15-mm PVC sheets, BC3/BC4 films and BH2 are fixed
   nominal geometry. Old ON/OFF, thickness and material keys are obsolete:
   `ConfMan` warns and removes them. They do not control passive material.

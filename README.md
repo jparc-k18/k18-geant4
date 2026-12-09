@@ -153,7 +153,9 @@ S-2S analyzer configurations are under
 
 The physical K1.8 beamline and detector elements are **fixed to nominal experimental design values** to ensure realistic simulation without unnecessary configuration complexity:
 - **Continuous beam pipe** is always constructed (`K18BeamPipe` toggle is deprecated).
-- **Vacuum windows** (SUS316L, 0.1 mm thickness, 100 mm radius) are always placed at optical ends VI/VO.
+- **Vacuum windows** (SUS316L, 0.1 mm thickness, 100 mm radius) are always placed at the vacuum-duct ends,
+  85 mm outside the Q10 upstream and Q13 downstream endguard faces (measured 2026-12-07), i.e. VI+85 mm and VO-85 mm.
+  VI/VO themselves (the transport-matrix planes) are unchanged; air fills the 85 mm between each window and VI/VO.
 - **BFT scintillation fibers** (polystyrene, 1.0 mm diameter) and light-shielding black sheet (0.15 mm) are always active.
 - **BC3/BC4 realistic chamber films** (Mylar windows, cathode foils, Al/carbon evaporated coatings) are always active.
 - **BH2 trigger counter** is always present.
