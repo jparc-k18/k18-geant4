@@ -153,6 +153,13 @@ S-2S analyzer configurations are under
 
 The physical K1.8 beamline and detector elements are **fixed to nominal experimental design values** to ensure realistic simulation without unnecessary configuration complexity:
 - **Continuous beam pipe** is always constructed (`K18BeamPipe` toggle is deprecated).
+  The Q10–Q11 and Q12–Q13 star ducts (QRE-G031/G032) use 8 mm Al walls
+  (A6063-T6 approximation); the outer/inner tips are 147.17/139.17 mm from the axis.
+  The D4 duct (ORE-G35) has 6 mm walls around a 348 × 138 mm vacuum aperture.
+  The model retains straight tangent sections and an R4000 bend, not the short
+  upstream chord. SUS316L approximates both SUS304 walls and mixed joint rings
+  (34 mm thick, radii 185–220 mm; Q11/Q12 near-face gaps 62/85 mm).
+  Regenerate beam samples for comparisons: the old wall-free aperture is different.
 - **Vacuum windows** (SUS316L, 0.1 mm thickness, 100 mm radius) are always placed at the vacuum-duct ends,
   85 mm outside the Q10 upstream and Q13 downstream endguard faces (measured 2026-12-07), i.e. VI+85 mm and VO-85 mm.
   VI/VO themselves (the transport-matrix planes) are unchanged; air fills the 85 mm between each window and VI/VO.

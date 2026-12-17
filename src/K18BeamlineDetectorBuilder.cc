@@ -20,6 +20,7 @@
 #include <G4PVPlacement.hh>
 #include <G4RotationMatrix.hh>
 #include <G4SDManager.hh>
+#include <G4SubtractionSolid.hh>
 #include <G4SystemOfUnits.hh>
 #include <G4ThreeVector.hh>
 #include <G4Tubs.hh>
@@ -83,15 +84,34 @@ const G4double kQGuardStarNeckY = 29.412*mm;
 const G4double kQGuardStarArcR = 141.214*mm;
 const G4double kQGuardStarCx = 170.503*mm;
 const G4double kQGuardStarCy = 170.625*mm;
-// Beam duct: star = DXF _1__S opening (slightly inset), with the D4 rectangle
-// inside the 100 mm half-gap.
-const G4double kPipeStarScale = 0.97;
-const G4double kPipeD4HalfW = 150.*mm; // radial about R4000
-const G4double kPipeD4HalfH = 80.*mm;  // vertical; kD4HalfGap = 100 mm
-const G4double kPipeDiskThick = 12.*mm;
-const G4double kPipeDiskHoleR = 175.*mm; // covers star arms and rect corners
+// Q10-Q11 and Q12-Q13 star ducts from the KEK approval drawings QRE-G031 /
+// QRE-G032 (2009): A6063-T6 aluminium extrusion, 8 mm plate (seam details
+// X/Y), outer tip 147.17 mm from the axis (294.34 mm across).  The concave
+// sides are arcs centred on the diagonals; centre and radius reproduce the
+// inner surface traced on sections A-A and C (tip 139.17, diagonal 89.0 mm,
+// within 0.6 mm at 15-45 deg).  Not a scaled copy of the endguard opening.
+const G4double kPipeStarTip = 147.17*mm;     // outer surface
+const G4double kPipeStarArcC = 163.78*mm;    // arc centre (c, c)
+const G4double kPipeStarArcR = 134.62*mm;    // outer surface; inner = +wall
+const G4double kPipeStarNeck = kPipeStarArcC
+  - std::sqrt(kPipeStarArcR*kPipeStarArcR
+              - (kPipeStarTip - kPipeStarArcC)*(kPipeStarTip - kPipeStarArcC));
+const G4double kPipeStarWall = 8.*mm;
+// D4 duct from the approval drawing ORE-G35 (Z-Z section, SUS304): outer
+// 360 x 150 mm (as the tape measurement of 2026-12-10), wall 6 mm, vacuum
+// 348 x 138 mm.  Joint flanges (KR450, 20 + 20 mm) ring 62-97 mm from the
+// Q11 endguard face and 85-118 mm from the Q12 one (drawing: joint faces
+// 2819.71 / 2796.49 mm from the D4 axis crossing, i.e. 79.8 / 103.0 mm).
+// The drawing's upstream piece is a 1.55 deg chord from the flange to the
+// 5.62 deg point of the R4000 arc (axis offset <= 8.7 mm); not modelled.
+const G4double kPipeD4Wall = 6.*mm;
+const G4double kPipeD4HalfW = 180.*mm - kPipeD4Wall; // vacuum, radial about R4000
+const G4double kPipeD4HalfH = 75.*mm - kPipeD4Wall;  // vacuum, vertical
+const G4double kPipeDiskThick = 34.*mm;
+const G4double kPipeDiskHoleR = 185.*mm; // covers star arms and rect corners
 const G4double kPipeDiskOuterR = 220.*mm;
-const G4double kPipeDiskStandoff = 30.*mm; // Q-endguard outer to disk inner face
+const G4double kPipeDiskStandoffQ11 = 62.*mm; // Q-endguard outer to disk near face
+const G4double kPipeDiskStandoffQ12 = 85.*mm;
 // NQ418/NQ412 coil hull: one filled pancake + endturn + R-bend per
 // quadrant, using the outer contour of the 30 native saddle turns.
 const G4double kQCoilHalf = 8.*mm;
@@ -590,23 +610,22 @@ G4VSolid* make_endguard_half(const G4String& name, G4bool right_half)
                              G4TwoVector(), 1., G4TwoVector(), 1.);
 }
 
-std::vector<G4TwoVector> star_opening_polygon(G4double scale, G4int narc = 10)
+// Outer surface of the star ducts (QRE-G031/G032): flat tips, concave arcs.
+std::vector<G4TwoVector> star_duct_polygon(G4int narc = 10)
 {
-  const G4double arm = scale*kQGuardStarArm;
-  const G4double nx = scale*kQGuardStarNeckX;
-  const G4double ny = scale*kQGuardStarNeckY;
-  const G4double cx = scale*kQGuardStarCx;
-  const G4double cy = scale*kQGuardStarCy;
+  const G4double t = kPipeStarTip;
+  const G4double n = kPipeStarNeck;
+  const G4double c = kPipeStarArcC;
   std::vector<G4TwoVector> poly;
   poly.reserve(8 + 4*narc);
-  poly.emplace_back(nx, arm);
-  append_xy_arc(poly, cx, cy, nx, arm, arm, ny, narc);
-  poly.emplace_back(arm, -ny);
-  append_xy_arc(poly, cx, -cy, arm, -ny, nx, -arm, narc);
-  poly.emplace_back(-nx, -arm);
-  append_xy_arc(poly, -cx, -cy, -nx, -arm, -arm, -ny, narc);
-  poly.emplace_back(-arm, ny);
-  append_xy_arc(poly, -cx, cy, -arm, ny, -nx, arm, narc);
+  poly.emplace_back(n, t);
+  append_xy_arc(poly, c, c, n, t, t, n, narc);
+  poly.emplace_back(t, -n);
+  append_xy_arc(poly, c, -c, t, -n, n, -t, narc);
+  poly.emplace_back(-n, -t);
+  append_xy_arc(poly, -c, -c, -n, -t, -t, -n, narc);
+  poly.emplace_back(-t, n);
+  append_xy_arc(poly, -c, c, -t, n, -n, t, narc);
   return poly;
 }
 
@@ -662,6 +681,73 @@ void place_pipe_span(const G4String& pv_name,
   place_extruded_pipe(pv_name, poly, hz, on_beam_axis(0.5*(l0 + l1), axis_angle),
                       axis_angle, frame, world_lv, check_overlaps, vis, material,
                       copy++);
+}
+
+// Intersect inward-offset lines of the clockwise outer polygon. This
+// preserves the measured exterior as the wall extends inward.
+std::vector<G4TwoVector>
+star_inner_outline(const std::vector<G4TwoVector>& outer, G4double thickness)
+{
+  const auto n = outer.size();
+  std::vector<G4TwoVector> inner;
+  inner.reserve(n);
+  auto outward = [](const G4TwoVector& edge) {
+    return G4TwoVector(-edge.y(), edge.x()).unit();
+  };
+  for(std::size_t i = 0; i < n; ++i){
+    const auto& p = outer[i];
+    const auto a = outward(p - outer[(i+n-1)%n]);
+    const auto b = outward(outer[(i+1)%n] - p);
+    inner.push_back(p - (a+b)*(thickness/(1. + a.dot(b))));
+  }
+  return inner;
+}
+
+void place_star_duct_wall(const std::vector<G4TwoVector>& exterior,
+                          const std::vector<G4TwoVector>& opening,
+                          G4double l0, G4double l1,
+                          G4double axis_angle, const K18BeamlineFrame& frame,
+                          G4LogicalVolume* world_lv, G4bool check_overlaps,
+                          G4VisAttributes* vis, G4Material* material,
+                          G4int copy_no)
+{
+  const G4double hz = 0.5*(l1 - l0);
+  const G4String name = "K18StarDuctWall" + std::to_string(copy_no);
+  auto* outer = new G4ExtrudedSolid(
+    name + "Outer", exterior, hz,
+    G4TwoVector(), 1., G4TwoVector(), 1.);
+  // Extend the cutter past both end faces to leave an open tube.
+  auto* inner = new G4ExtrudedSolid(name + "Inner", opening, hz + 1.*mm,
+                                    G4TwoVector(), 1., G4TwoVector(), 1.);
+  auto* lv = new G4LogicalVolume(
+    new G4SubtractionSolid(name, outer, inner), material, name + "LV");
+  lv->SetVisAttributes(vis);
+  place_solid_on_axis("K18StarDuctWallPV", lv,
+                      on_beam_axis(0.5*(l0 + l1), axis_angle), axis_angle,
+                      frame, world_lv, check_overlaps, copy_no);
+}
+
+// Wall of a straight rectangular D4 duct span: outer box minus the vacuum.
+void place_rect_duct_wall(G4double l0, G4double l1, G4double axis_angle,
+                          const K18BeamlineFrame& frame,
+                          G4LogicalVolume* world_lv,
+                          G4bool check_overlaps,
+                          G4VisAttributes* vis,
+                          G4Material* material,
+                          G4int copy_no)
+{
+  const G4double hz = 0.5*(l1 - l0);
+  const G4String name = "K18PipeWall" + std::to_string(copy_no);
+  auto* outer = new G4Box(name + "Outer", kPipeD4HalfW + kPipeD4Wall,
+                          kPipeD4HalfH + kPipeD4Wall, hz);
+  auto* inner = new G4Box(name + "Inner", kPipeD4HalfW, kPipeD4HalfH,
+                          hz + 1.*mm);
+  auto* lv = new G4LogicalVolume(
+    new G4SubtractionSolid(name, outer, inner), material, name + "LV");
+  lv->SetVisAttributes(vis);
+  place_solid_on_axis("K18PipeWallPV", lv,
+                      on_beam_axis(0.5*(l0 + l1), axis_angle), axis_angle,
+                      frame, world_lv, check_overlaps, copy_no);
 }
 
 void place_pipe_disk(const G4String& pv_name,
@@ -1788,11 +1874,10 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
   const G4double d4_out_l = d4_tan_half();
   const G4double q12_up_outer = q12_l - kNQ412GuardTerm;
   const G4double disk_h = 0.5*kPipeDiskThick;
-  // Switch plates sit just outside the Q11/Q12 terminal faces: a short
-  // star stub, then the disk, then rectangle to D4.  Mid-gap disks crowd
-  // the D4 aperture; a flush disk sits on the endguard.
-  const G4double disk_in_l = q11_dn_outer + kPipeDiskStandoff + disk_h;
-  const G4double disk_out_l = q12_up_outer - kPipeDiskStandoff - disk_h;
+  // Joint flanges at the measured distances from the Q11/Q12 terminal
+  // faces: a star stub, then the disk, then rectangle to D4.
+  const G4double disk_in_l = q11_dn_outer + kPipeDiskStandoffQ11 + disk_h;
+  const G4double disk_out_l = q12_up_outer - kPipeDiskStandoffQ12 - disk_h;
   const G4double win_h = (vacuum_windows && window_thickness > 0.)
     ? 0.5*window_thickness : 0.;
   // The ducts end at the window flanges; air from there to VI/VO.  On the
@@ -1800,16 +1885,24 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
   const G4double win_vi_l = q10_l + kQ10GuardNon - window_guard_gap;
   const G4double win_vo_l = q13_l - kNQ412GuardNon + window_guard_gap;
 
-  // Connecting vacuum ducts stop at the magnet faces; the iron yokes own the
-  // K18Q*PV and K18D4PV physical-volume names.
-  const auto star = star_opening_polygon(kPipeStarScale);
+  // Connecting vacuum ducts only.  The old K18Q*PV / K18D4PV vacuum boxes
+  // were simplified magnet stand-ins; the iron yokes now own those names.
+  const auto star_wall = kPipeStarWall;
+  const auto star_outer = star_duct_polygon();
+  const auto star = star_inner_outline(star_outer, star_wall);
   const auto rect = rect_opening_polygon(kPipeD4HalfW, kPipeD4HalfH);
+  // Star ducts A6063 (Al); D4 duct SUS304 and the KR450 joint flanges
+  // (A7N01 + SUS304) as one SUS ring, not the window foil material.
+  auto* star_wall_material =
+    all_vacuum ? vacuum : aluminum;
+  auto* duct_wall_material =
+    all_vacuum ? vacuum : G4Material::GetMaterial("SUS316L", true);
   G4int pcopy = 0;
   place_pipe_span("K18PipePV", star, win_vi_l + win_h, disk_in_l - disk_h, 0.,
                   frame, world_lv, check_overlaps, pipe_vis, vacuum, pcopy);
   place_pipe_disk("K18PipePV", disk_in_l, 0.,
                   frame, world_lv, check_overlaps, pipe_vis, window_vis,
-                  vacuum, window_material, pcopy);
+                  vacuum, duct_wall_material, pcopy);
   place_pipe_span("K18PipePV", rect, disk_in_l + disk_h, d4_in_l, 0.,
                   frame, world_lv, check_overlaps, pipe_vis, vacuum, pcopy);
   // The upstream rectangular duct ends on the nominal D4 tangent plane.
@@ -1822,18 +1915,48 @@ K18BeamlineDetectorBuilder::Construct(G4LogicalVolume* world_lv,
                   kPipeD4HalfH, phi_up, phi_dn),
     G4ThreeVector(-d4_tan_half(), kRhoD4, 0.), d4rot, frame, world_lv,
     check_overlaps, pipe_vis, vacuum, pcopy++);
+  // Both Q ducts terminate on the same planes as their vacuum volumes.
+  place_star_duct_wall(star_outer, star, win_vi_l + win_h, disk_in_l - disk_h,
+                       0., frame, world_lv, check_overlaps, window_vis,
+                       star_wall_material, 0);
+  place_star_duct_wall(star_outer, star, disk_out_l + disk_h, win_vo_l - win_h,
+                       bend, frame, world_lv, check_overlaps, window_vis,
+                       star_wall_material, 1);
+  // SUS wall of the D4 duct, flange to flange.
+  place_rect_duct_wall(disk_in_l + disk_h, d4_in_l, 0., frame, world_lv,
+                       check_overlaps, window_vis, duct_wall_material, 0);
+  place_d4_tubs_at("K18PipeWallPV",
+    new G4SubtractionSolid("K18PipeWall1",
+      make_phi_tubs("K18PipeWall1Outer",
+                    kRhoD4 - kPipeD4HalfW - kPipeD4Wall,
+                    kRhoD4 + kPipeD4HalfW + kPipeD4Wall,
+                    kPipeD4HalfH + kPipeD4Wall, phi_up, phi_dn),
+      make_phi_tubs("K18PipeWall1Inner", kRhoD4 - kPipeD4HalfW,
+                    kRhoD4 + kPipeD4HalfW, kPipeD4HalfH,
+                    phi_up - 1.*deg, phi_dn + 1.*deg)),
+    G4ThreeVector(-d4_tan_half(), kRhoD4, 0.), d4rot, frame, world_lv,
+    check_overlaps, window_vis, duct_wall_material, 1);
+  place_rect_duct_wall(d4_out_l, disk_out_l - disk_h, bend, frame, world_lv,
+                       check_overlaps, window_vis, duct_wall_material, 2);
   place_pipe_span("K18PipePV", rect, d4_out_l, disk_out_l - disk_h, bend,
                   frame, world_lv, check_overlaps, pipe_vis, vacuum, pcopy);
   place_pipe_disk("K18PipePV", disk_out_l, bend,
                   frame, world_lv, check_overlaps, pipe_vis, window_vis,
-                  vacuum, window_material, pcopy);
+                  vacuum, duct_wall_material, pcopy);
   place_pipe_span("K18PipePV", star, disk_out_l + disk_h, win_vo_l - win_h,
                   bend, frame, world_lv, check_overlaps, pipe_vis, vacuum,
                   pcopy);
-  G4cout << "[K18BeamPipeGeometry] adopted star/rectangular layout; star scale="
-         << kPipeStarScale
+  G4cout << "[K18BeamPipeGeometry] star duct QRE-G031/G032"
+         << " outer/inner tip [mm]=" << kPipeStarTip/mm
+         << "/" << (kPipeStarTip-star_wall)/mm
+         << " outer neck=" << kPipeStarNeck/mm
+         << " arc c/R=" << kPipeStarArcC/mm << "/" << kPipeStarArcR/mm
+         << " Q wall=" << star_wall/mm << " mm "
+         << star_wall_material->GetName()
          << " D4 rect ±" << kPipeD4HalfW/mm << " x ±" << kPipeD4HalfH/mm
-         << " mm  face gap=" << kPipeDiskStandoff/mm
+         << " mm + " << kPipeD4Wall/mm << " mm " << duct_wall_material->GetName()
+         << " wall  face gap="
+         << kPipeDiskStandoffQ11/mm << "/" << kPipeDiskStandoffQ12/mm
          << " mm  disk_in=" << (disk_in_l - q11_dn_outer)/mm
          << " mm after Q11 guard (D4 "
          << (d4_in_l - disk_in_l)/mm
